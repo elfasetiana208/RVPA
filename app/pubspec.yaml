@@ -1,0 +1,37 @@
+name: rvpa
+description: "RVPA - aplikasi pendamping rutinitas skincare (Final Project Tekber Kelompok 5)."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.7
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Font Playfair Display (judul) dan Poppins (isi), sesuai desain Figma
+  google_fonts: ^6.2.1
+  # Ambil foto dari kamera / galeri (foto produk, foto profil, scan wajah)
+  # Kamera langsung untuk scan wajah (webcam di web, kamera HP di Android/iOS)
+  camera: ">=0.11.0 <0.13.0"
+  image_picker: ^1.1.2
+  # Supabase: Auth, Database (PostgreSQL), Storage
+  supabase_flutter: ^2.18.0
+  # Menjalankan model YOLO26 detector jerawat (.tflite / LiteRT) di HP dan di browser
+  flutter_litert: ^4.1.1
+  # Membaca & mengubah ukuran foto sebelum masuk ke model
+  image: ^4.5.4
+  # Notifikasi browser + bunyi alarm (Web Notifications & Web Audio API)
+  web: ^1.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/
+    # Hasil notebook Colab: rvpa_acne_det.tflite + rvpa_acne_det.json
+    - assets/models/

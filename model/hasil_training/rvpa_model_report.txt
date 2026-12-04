@@ -1,0 +1,19 @@
+RVPA - Laporan Model Detector Jerawat
+Dibuat            : 2026-11-26 07:41
+Model             : YOLO26n detect (Ultralytics 8.4.219), versi 'yolo26n-acne-det-v1'
+Ukuran input      : 1024x1024
+Aturan keputusan  : Terindikasi jerawat jika >= 1 kotak dengan keyakinan >= 0.35
+
+Sumber data:
+- Foto: ACNE04 (Wu et al., ICCV 2019), gratis untuk penggunaan akademik
+- Label: ACNE04-v2 (Gazeau et al., MICCAI 2024), github.com/AIpourlapeau/acne04v2
+
+Deteksi per jerawat (data test):
+  precision: 0.566
+  recall   : 0.474
+  mAP50    : 0.479
+  mAP50_95 : 0.182
+
+Keputusan per foto (data test, 121 foto): akurasi 0.975
+Jumlah jerawat: MAE 11.94, korelasi 0.802
+Kecocokan .tflite vs Ultralytics: 20/20

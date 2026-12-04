@@ -1,0 +1,13 @@
+{
+  "task": "detect",
+  "model_version": "yolo26n-acne-det-v1",
+  "imgsz": 1024,
+  "layout": "NCHW",
+  "output": "xyxy_conf_cls",
+  "conf_threshold": 0.35,
+  "min_lesions": 1,
+  "labels": [
+    "acne"
+  ],
+  "preprocess": "rgb, letterbox to imgsz with gray 114, scale 0-1"
+}
