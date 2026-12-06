@@ -50,6 +50,8 @@ class _FaceScanScreenState extends State<FaceScanScreen> with WidgetsBindingObse
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _startCamera();
+    // Model disiapkan sambil kamera dibuka, supaya Analisis lebih cepat.
+    unawaited(skinAnalyzer.warmUp());
   }
 
   @override
@@ -215,6 +217,8 @@ class _FaceScanScreenState extends State<FaceScanScreen> with WidgetsBindingObse
     final photo = _photo;
     if (photo == null) return;
     setState(() => _step = _Step.analyzing);
+    // Tunggu layar menggambar animasi loading dulu sebelum proses berat dimulai.
+    await Future<void>.delayed(const Duration(milliseconds: 50));
     try {
       final out = await skinAnalyzer.analyze(photo);
       if (!mounted) return;

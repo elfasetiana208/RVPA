@@ -32,7 +32,16 @@ class AnalysisResultView extends StatelessWidget {
     final tips = acne ? _acneTips : _clearTips;
     final bg = acne ? AppColors.redSoft : AppColors.green;
     final fg = acne ? AppColors.red : AppColors.greenText;
-    final confidence = result.confidence;
+    final score = result.confidence;
+    final lesions = result.lesionCount;
+    final String summary;
+    if (!acne) {
+      summary = 'Tidak tampak tanda jerawat yang jelas pada foto ini.';
+    } else if (lesions != null && lesions > 0) {
+      summary = 'Ditemukan $lesions titik yang menyerupai jerawat pada foto.';
+    } else {
+      summary = 'Ada tanda visual yang menyerupai jerawat pada foto.';
+    }
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
@@ -80,20 +89,15 @@ class AnalysisResultView extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 10),
-              Text(
-                acne
-                    ? 'Ada tanda visual yang menyerupai jerawat pada foto.'
-                    : 'Tidak tampak tanda jerawat yang jelas pada foto ini.',
-                style: const TextStyle(fontSize: 12, color: AppColors.text),
-              ),
-              if (confidence != null) ...[
+              Text(summary, style: const TextStyle(fontSize: 12, color: AppColors.text)),
+              if (score != null) ...[
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    const Text('Tingkat keyakinan model', style: TextStyle(fontSize: 11.5, color: AppColors.text)),
+                    const Text('Skor jerawat tertinggi', style: TextStyle(fontSize: 11.5, color: AppColors.text)),
                     const Spacer(),
                     Text(
-                      '${(confidence * 100).round()}%',
+                      '${(score * 100).round()}%',
                       style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: fg),
                     ),
                   ],
@@ -102,11 +106,16 @@ class AnalysisResultView extends StatelessWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(10),
                   child: LinearProgressIndicator(
-                    value: confidence,
+                    value: score,
                     minHeight: 6,
                     backgroundColor: Colors.white,
                     color: fg,
                   ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Skor dari titik yang paling mirip jerawat. Makin rendah, makin sedikit tanda jerawat.',
+                  style: AppText.tiny,
                 ),
               ],
             ],

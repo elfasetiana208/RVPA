@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_litert/flutter_litert.dart';
-import 'package:image/image.dart' as img;
 
 import '../data/models.dart';
 import 'skin_analyzer.dart';
@@ -90,12 +90,10 @@ class YoloSkinAnalyzer implements SkinAnalyzer {
 
   Future<_LoadedModel>? _loading;
 
-  /// Jumlah jerawat pada analisis terakhir (mode detector). Bisa ditampilkan
-  /// di layar hasil kalau nanti diperlukan; tidak disimpan ke database.
-  int? lastLesionCount;
-
-  /// Memuat model lebih awal (opsional) supaya scan pertama lebih cepat.
-  Future<void> preload() async {
+  /// Memuat model lebih awal (dipanggil saat layar scan dibuka) supaya
+  /// tombol Analisis tidak perlu menunggu model dimuat.
+  @override
+  Future<void> warmUp() async {
     await _ensureLoaded();
   }
 
@@ -105,13 +103,12 @@ class YoloSkinAnalyzer implements SkinAnalyzer {
     final info = loaded.info;
     final stopwatch = Stopwatch()..start();
 
-    final input = await compute(
-      _preprocess,
-      _PreprocessRequest(imageBytes, info.imgsz, info.task == YoloTask.detect),
-    );
+    final input = await _preprocess(imageBytes, info.imgsz, letterbox: info.task == YoloTask.detect);
     if (input == null) {
       throw const AnalysisException('Foto tidak dapat dibaca. Coba ambil ulang foto.');
     }
+    // Beri kesempatan layar menggambar animasi loading sebelum model berjalan.
+    await Future<void>.delayed(const Duration(milliseconds: 16));
 
     final List<Float32List> outputs;
     try {
@@ -127,18 +124,20 @@ class YoloSkinAnalyzer implements SkinAnalyzer {
 
     return AnalysisOutput(
       label: decided.label,
-      confidence: decided.confidence.clamp(0.0, 1.0).toDouble(),
+      confidence: decided.score.clamp(0.0, 1.0).toDouble(),
       modelVersion: info.modelVersion,
       inferenceMs: stopwatch.elapsedMilliseconds,
+      lesionCount: decided.lesions,
     );
   }
 
-  /// Output detector: 300 baris x 6 angka [x1, y1, x2, y2, keyakinan, kelas].
+  /// Output detector: 300 baris x 6 angka [x1, y1, x2, y2, skor, kelas].
   ///
-  /// - Terindikasi jerawat: keyakinan = keyakinan kotak jerawat tertinggi.
-  /// - Tidak terindikasi: keyakinan = 1 - keyakinan kotak tertinggi
-  ///   (makin tidak ada kandidat jerawat, makin yakin kulitnya bersih).
-  ({ScanLabel label, double confidence}) _decideDetection(Float32List out, YoloModelInfo info) {
+  /// Skor yang dikembalikan selalu skor kotak jerawat tertinggi, untuk kedua
+  /// label. Foto bersih punya skor rendah, foto berjerawat skor tinggi.
+  /// (Dulu foto bersih memakai 1 - skor, sehingga gambar apa pun yang bukan
+  /// jerawat tampil "yakin 90-100%", padahal itu bukan keyakinan model.)
+  ({ScanLabel label, double score, int? lesions}) _decideDetection(Float32List out, YoloModelInfo info) {
     if (out.length % 6 != 0) {
       throw const AnalysisException('Keluaran model tidak sesuai. Periksa file model.');
     }
@@ -158,14 +157,11 @@ class YoloSkinAnalyzer implements SkinAnalyzer {
         count++;
       }
     }
-    lastLesionCount = count;
-    if (count >= info.minLesions) {
-      return (label: ScanLabel.acneIndicated, confidence: maxConf);
-    }
-    return (label: ScanLabel.noAcneIndicated, confidence: 1 - maxConf);
+    final label = count >= info.minLesions ? ScanLabel.acneIndicated : ScanLabel.noAcneIndicated;
+    return (label: label, score: maxConf, lesions: count);
   }
 
-  ({ScanLabel label, double confidence}) _decideClassification(Float32List out, YoloModelInfo info) {
+  ({ScanLabel label, double score, int? lesions}) _decideClassification(Float32List out, YoloModelInfo info) {
     final probs = _toProbabilities(out);
     if (probs.length != info.labels.length) {
       throw const AnalysisException('Keluaran model tidak sesuai. Periksa file model.');
@@ -176,8 +172,9 @@ class YoloSkinAnalyzer implements SkinAnalyzer {
         best = i;
       }
     }
-    lastLesionCount = null;
-    return (label: ScanLabel.fromDb(info.labels[best]), confidence: probs[best]);
+    // Skor = peluang kelas jerawat, supaya artinya sama dengan mode detector.
+    final acneIndex = info.labels.indexOf(ScanLabel.acneIndicated.db);
+    return (label: ScanLabel.fromDb(info.labels[best]), score: probs[acneIndex], lesions: null);
   }
 
   Future<_LoadedModel> _ensureLoaded() async {
@@ -252,75 +249,76 @@ class YoloSkinAnalyzer implements SkinAnalyzer {
   }
 }
 
-class _PreprocessRequest {
-  final Uint8List bytes;
-  final int size;
-
-  /// true = letterbox (detector), false = potong tengah (classifier).
-  final bool letterbox;
-  const _PreprocessRequest(this.bytes, this.size, this.letterbox);
-}
-
-/// Praproses yang sama dengan notebook:
+/// Praproses yang sama dengan notebook, memakai decoder & canvas bawaan
+/// browser / HP (dart:ui) supaya cepat dan tidak membekukan layar:
 /// - detector  : perkecil dengan rasio tetap, sisa diisi abu-abu 114 (letterbox)
 /// - classifier: perkecil sisi terpendek, potong bagian tengah
 /// Output selalu float32 NCHW dengan nilai 0-1.
-Float32List? _preprocess(_PreprocessRequest req) {
-  final decoded = img.decodeImage(req.bytes);
-  if (decoded == null || decoded.width < 8 || decoded.height < 8) {
-    return null;
-  }
-  var image = img.bakeOrientation(decoded);
-  if (image.hasPalette || image.numChannels < 3) {
-    image = image.convert(numChannels: 3);
-  }
-
-  final size = req.size;
-  final double scale;
-  if (req.letterbox) {
-    scale = math.min(size / image.width, size / image.height);
-  } else {
-    scale = size / math.min(image.width, image.height);
-  }
-  final width = math.max(1, (image.width * scale).round());
-  final height = math.max(1, (image.height * scale).round());
-  final resized = img.copyResize(
-    image,
-    width: width,
-    height: height,
-    interpolation: scale < 1 ? img.Interpolation.average : img.Interpolation.linear,
-  );
-
-  final plane = size * size;
-  final out = Float32List(3 * plane);
-  const pad = 114 / 255;
-  final int offX;
-  final int offY;
-  if (req.letterbox) {
-    out.fillRange(0, out.length, pad);
-    offX = (size - width) ~/ 2; // posisi gambar di kanvas
-    offY = (size - height) ~/ 2;
-  } else {
-    offX = -((width - size) ~/ 2); // geser = potong tengah
-    offY = -((height - size) ~/ 2);
-  }
-
-  for (var y = 0; y < height; y++) {
-    final ty = y + offY;
-    if (ty < 0 || ty >= size) {
-      continue;
+Future<Float32List?> _preprocess(Uint8List bytes, int size, {required bool letterbox}) async {
+  ui.Codec? codec;
+  ui.Image? photo;
+  ui.Image? canvasImage;
+  try {
+    // 1. Decode foto (EXIF/rotasi ditangani decoder bawaan).
+    codec = await ui.instantiateImageCodec(bytes);
+    photo = (await codec.getNextFrame()).image;
+    final srcW = photo.width.toDouble();
+    final srcH = photo.height.toDouble();
+    if (srcW < 8 || srcH < 8) {
+      return null;
     }
-    for (var x = 0; x < width; x++) {
-      final tx = x + offX;
-      if (tx < 0 || tx >= size) {
-        continue;
+
+    // 2. Gambar ke kanvas size x size: letterbox (detector) / potong tengah (classifier).
+    final scale = letterbox ? math.min(size / srcW, size / srcH) : size / math.min(srcW, srcH);
+    final w = srcW * scale;
+    final h = srcH * scale;
+    final dst = ui.Rect.fromLTWH((size - w) / 2, (size - h) / 2, w, h);
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+    canvas.drawRect(
+      ui.Rect.fromLTWH(0, 0, size.toDouble(), size.toDouble()),
+      ui.Paint()..color = const ui.Color(0xFF727272), // abu-abu 114
+    );
+    canvas.drawImageRect(
+      photo,
+      ui.Rect.fromLTWH(0, 0, srcW, srcH),
+      dst,
+      ui.Paint()..filterQuality = ui.FilterQuality.medium,
+    );
+    final picture = recorder.endRecording();
+    canvasImage = await picture.toImage(size, size);
+    picture.dispose();
+    final data = await canvasImage.toByteData(format: ui.ImageByteFormat.rawRgba);
+    if (data == null) {
+      return null;
+    }
+    final rgba = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+
+    // 3. RGBA -> float32 NCHW 0-1.
+    final plane = size * size;
+    final out = Float32List(3 * plane);
+    const inv = 1 / 255;
+    for (var y = 0; y < size; y++) {
+      // Setiap 64 baris, beri jeda singkat supaya animasi loading tetap jalan.
+      if (y % 64 == 63) {
+        await Future<void>.delayed(Duration.zero);
       }
-      final p = resized.getPixel(x, y);
-      final i = ty * size + tx;
-      out[i] = p.rNormalized.toDouble();
-      out[plane + i] = p.gNormalized.toDouble();
-      out[2 * plane + i] = p.bNormalized.toDouble();
+      final row = y * size;
+      for (var x = 0; x < size; x++) {
+        final i = row + x;
+        final src = i * 4;
+        out[i] = rgba[src] * inv;
+        out[plane + i] = rgba[src + 1] * inv;
+        out[2 * plane + i] = rgba[src + 2] * inv;
+      }
     }
+    return out;
+  } catch (e) {
+    debugPrint('[RVPA] Foto gagal diproses: $e');
+    return null;
+  } finally {
+    canvasImage?.dispose();
+    photo?.dispose();
+    codec?.dispose();
   }
-  return out;
 }

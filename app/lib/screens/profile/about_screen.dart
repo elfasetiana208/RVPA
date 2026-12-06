@@ -62,12 +62,6 @@ class AboutScreen extends StatelessWidget {
             runSpacing: 16,
             children: _team.map((name) => _Member(name: name)).toList(),
           ),
-          const SizedBox(height: 14),
-          const Text(
-            'Ganti lingkaran dengan foto anggota tim di assets/images/.',
-            textAlign: TextAlign.center,
-            style: AppText.tiny,
-          ),
         ],
       ),
     );

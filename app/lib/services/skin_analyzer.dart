@@ -32,6 +32,10 @@ class AnalysisOutput {
 /// - [SampleSkinAnalyzer]: hasil contoh, dipakai selama file model belum ada.
 abstract class SkinAnalyzer {
   Future<AnalysisOutput> analyze(Uint8List imageBytes);
+
+  /// Menyiapkan model lebih awal (dipanggil saat layar scan dibuka),
+  /// supaya tombol Analisis tidak perlu menunggu model dimuat.
+  Future<void> warmUp();
 }
 
 /// Masalah pada foto atau proses analisis; pesannya ditampilkan ke pengguna.
@@ -56,6 +60,9 @@ class ModelUnavailableException implements Exception {
 /// hasil yang sama. Versi model diawali "sample" sehingga aplikasi
 /// menandainya sebagai "Contoh hasil".
 class SampleSkinAnalyzer implements SkinAnalyzer {
+  @override
+  Future<void> warmUp() async {}
+
   @override
   Future<AnalysisOutput> analyze(Uint8List imageBytes) async {
     if (imageBytes.length < 1024) {
@@ -94,6 +101,19 @@ class FallbackSkinAnalyzer implements SkinAnalyzer {
   bool _primaryUnavailable = false;
 
   @override
+  Future<void> warmUp() async {
+    if (_primaryUnavailable) return;
+    try {
+      await primary.warmUp();
+    } on ModelUnavailableException catch (e) {
+      _primaryUnavailable = true;
+      debugPrint('[RVPA] Model YOLO belum bisa dipakai, memakai hasil contoh. Detail: ${e.message}');
+    } catch (_) {
+      // Gagal sementara (misalnya koneksi); dicoba lagi saat Analisis ditekan.
+    }
+  }
+
+  @override
   Future<AnalysisOutput> analyze(Uint8List imageBytes) async {
     if (!_primaryUnavailable) {
       try {
@@ -119,6 +139,13 @@ final SkinAnalyzer skinAnalyzer = kAllowSampleFallback
 class _StrictAnalyzer implements SkinAnalyzer {
   _StrictAnalyzer(this.inner);
   final SkinAnalyzer inner;
+
+  @override
+  Future<void> warmUp() async {
+    try {
+      await inner.warmUp();
+    } catch (_) {}
+  }
 
   @override
   Future<AnalysisOutput> analyze(Uint8List imageBytes) async {
