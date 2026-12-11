@@ -1,56 +1,79 @@
-# RVPA
+# RVPA – Aplikasi Flutter
 
-Aplikasi pendamping rutinitas skincare. Final Project mata kuliah Teknologi Berkembang, Kelas A Kelompok 5, Sistem Informasi ITS.
+Aplikasi pendamping rutinitas skincare (Final Project Teknologi Berkembang, Kelas A Kelompok 5, SI ITS).
 
-## Fitur
+## Dua mode
 
-- **Koleksi produk**: simpan produk skincare beserta foto, kategori, dan tanggal kedaluwarsa (penanda merah, kuning, hijau).
-- **Rutinitas harian**: daftar langkah pagi dan malam yang dibuat otomatis dari produk, bisa dicentang satu per satu.
-- **Skin Diary**: kalender progres harian, produk yang dipakai, dan satu catatan per tanggal.
-- **Analisis kulit**: scan wajah dengan model YOLO26 yang mendeteksi jerawat langsung di perangkat. Foto wajah tidak disimpan, yang disimpan hanya hasilnya.
-- **Reminder**: pengaturan alarm rutinitas.
-- **Profil**: data diri, jenis kulit, foto profil, dan riwayat analisis.
-
-## Struktur repo
-
-| Folder | Isi | Panduan |
+| Mode | Kapan | Data |
 |---|---|---|
-| [`app/`](app/) | Aplikasi Flutter (Android dan web) | [app/README.md](app/README.md) |
-| [`database/`](database/) | Skema SQL Supabase (tabel, view, trigger, RLS) | [database/README.md](database/README.md) |
-| [`model/`](model/) | Notebook training detector jerawat YOLO26 dan hasil training | [model/PANDUAN.md](model/PANDUAN.md) |
+| **Demo** | dijalankan dengan `--dart-define=RVPA_DEMO=true` | data contoh di memori, kembali seperti awal saat aplikasi ditutup |
+| **Supabase** | dijalankan dengan `env.json` | data asli: Auth, Database, Storage |
 
-## Teknologi
+Aturan aplikasi sama di kedua mode, karena versi demo meniru aturan database.
 
-- Flutter (Dart) dengan Provider
-- Supabase: Auth, PostgreSQL, Storage
-- YOLO26n dilatih di Google Colab, diekspor ke `.tflite` dan dijalankan dengan `flutter_litert`
+## Menjalankan
 
-## Menjalankan cepat
-
-Mode demo, tanpa Supabase (akun contoh `mutiara@email.com` / `rvpa1234`):
+Semua perintah di bawah dijalankan dari folder `app/`.
 
 ```bash
 cd app
 flutter pub get
-flutter run -d edge --dart-define=RVPA_DEMO=true
 ```
 
-Untuk mode Supabase dengan data asli:
+**Mode demo** (akun contoh `mutiara@email.com` / `rvpa1234`):
+```bash
+flutter run -d edge --dart-define=RVPA_DEMO=true
+```
+Tanpa `env.json` dan tanpa `RVPA_DEMO`, aplikasi menampilkan layar "Supabase belum terhubung".
 
-1. Jalankan skema database sesuai [database/README.md](database/README.md).
-2. Salin `app/env.example.json` menjadi `app/env.json`, lalu isi URL dan anon key Supabase.
-3. Jalankan aplikasi:
-
+**Mode Supabase:**
+1. Jalankan `database/rvpa_schema_v1_2.sql` di Supabase (lihat [database/README.md](database/README.md)).
+2. Salin `app/env.example.json` menjadi `app/env.json`, lalu isi **Project URL** dan **anon / publishable key** dari Supabase → Project Settings → API. `env.json` sudah masuk `.gitignore`, jadi tidak ikut ke GitHub. Jangan pernah memakai `service_role` key.
+3. Jalankan:
    ```bash
-   cd app
-   flutter run --dart-define-from-file=env.json
+   flutter run -d edge --dart-define-from-file=env.json
    ```
+   Untuk Android: `flutter run --dart-define-from-file=env.json`.
 
-`env.json` tidak ikut ke GitHub. Jangan pernah memasukkan `service_role` key ke aplikasi.
+Semua fitur, termasuk foto, berjalan di Chrome maupun Android.
 
-## Sumber data model
+## Struktur
 
-- ACNE04: Wu et al., *Joint Acne Image Grading and Counting via Label Distribution Learning*, ICCV 2019.
-- ACNE04-v2: Gazeau et al., *AcneAI*, MICCAI 2024.
+```
+app/lib/
+├── main.dart                  memilih mode demo / Supabase
+├── config/app_config.dart     membaca SUPABASE_URL dan SUPABASE_ANON_KEY
+├── data/
+│   ├── models.dart            model + kode database (morning, oily, acne_indicated, …)
+│   ├── repository.dart        kontrak akses data
+│   ├── local_repository.dart  mode demo (meniru aturan database)
+│   ├── supabase_repository.dart  query ke Supabase
+│   └── app_store.dart         pusat data untuk semua layar
+├── services/skin_analyzer.dart   kontrak analisis kulit + pemilih analyzer
+├── services/yolo_skin_analyzer.dart  detector jerawat YOLO26 (.tflite) via flutter_litert
+├── theme/, utils/, widgets/   tampilan bersama
+└── screens/                   halaman per fitur
+```
 
-Hasil analisis kulit adalah indikasi, bukan diagnosis medis.
+## Logika yang menyambungkan antar fitur
+
+| Aksi pengguna | Yang terjadi |
+|---|---|
+| Tambah/edit produk | `products` + satu `routine_schedules` per sesi (Pagi/Malam). Urutan langkah mengikuti kategori: cleanser → toner → serum → moisturizer → sunscreen → lainnya |
+| Matikan "Masuk ke rutinitas" | semua jadwal produk nonaktif. Tugas hari ini yang belum dicentang hilang, riwayat tetap ada |
+| Hapus produk | soft delete (`deleted_at`), jadwal dimatikan, riwayat rutinitas tetap ada dengan nama lama (snapshot) |
+| Buka Beranda / Rutinitas | tugas hari ini dibuat dari jadwal aktif (`rvpa_ensure_daily_routine_logs`) |
+| Centang langkah | `routine_logs.is_done`. Kartu Beranda, progres Rutinitas, dan warna kalender Skin Diary berubah bersamaan |
+| Pilih tanggal lampau di Rutinitas | menampilkan riwayat apa adanya, tidak dibuat ulang dari jadwal sekarang |
+| Pilih tanggal mendatang | hanya rencana dari jadwal, belum bisa dicentang |
+| Skin Diary | warna = progres harian, produk per tanggal = langkah yang dicentang, satu catatan per tanggal |
+| Kedaluwarsa | merah 0–15 hari, kuning 16–90 hari, hijau > 90 hari (sama dengan `v_products_expiry`) |
+| Scan wajah | Scanner → Pratinjau (Ambil ulang / Analisis) → Hasil. Foto dibuang setelah dianalisis. Yang disimpan hanya label, confidence, versi model, dan durasi |
+| Riwayat Analisis | dibuka dari tab Analisis (label **Riwayat**), tombol **Lihat riwayat** setelah menyimpan, atau menu **Riwayat Analisis** di Profil |
+
+## Belum tersambung
+
+- **Model YOLO26 (detector jerawat): sudah terpasang.** File `app/assets/models/rvpa_acne_det.tflite` + `.json` (versi `yolo26n-acne-det-v1`) hasil notebook `model/RVPA_Training_YOLO26_Acne_Detector.ipynb`. Foto dinyatakan *Terindikasi jerawat* kalau ada minimal `min_lesions` jerawat dengan keyakinan ≥ `conf_threshold` (atur di file .json, tanpa training ulang). Di web, runtime LiteRT.js diunduh dari CDN saat scan pertama, jadi butuh internet; di Android berjalan offline. Kalau file model dihapus, aplikasi otomatis memakai hasil contoh (`kAllowSampleFallback` di `app/lib/services/skin_analyzer.dart`).
+- **Notifikasi alarm.** Pengaturan alarm sudah tersimpan di tabel `reminders`, tetapi notifikasi di HP belum dijadwalkan (`flutter_local_notifications`).
+
+Kode ini belum di-compile di lingkungan pembuatnya. Jalankan `flutter analyze` setelah `flutter pub get`.
