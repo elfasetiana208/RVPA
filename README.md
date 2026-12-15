@@ -28,7 +28,7 @@ Tanpa `env.json` dan tanpa `RVPA_DEMO`, aplikasi menampilkan layar "Supabase bel
 
 **Mode Supabase:**
 1. Jalankan `database/rvpa_schema_v1_2.sql` di Supabase (lihat [database/README.md](database/README.md)).
-2. Salin `app/env.example.json` menjadi `app/env.json`, lalu isi **Project URL** dan **anon / publishable key** dari Supabase → Project Settings → API. `env.json` sudah masuk `.gitignore`, jadi tidak ikut ke GitHub. Jangan pernah memakai `service_role` key.
+2. `app/env.json` sudah berisi **Project URL** dan **publishable key** project RVPA. Untuk memakai project Supabase lain, ganti isinya dengan nilai dari Supabase → Project Settings → API (contoh format: `app/env.example.json`). Jangan pernah memakai `service_role` key.
 3. Jalankan:
    ```bash
    flutter run -d edge --dart-define-from-file=env.json

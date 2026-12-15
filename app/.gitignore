@@ -46,6 +46,3 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
-
-# Kunci Supabase lokal (jangan di-commit)
-env.json
