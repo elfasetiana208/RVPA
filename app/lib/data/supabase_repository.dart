@@ -219,7 +219,7 @@ class SupabaseRepository implements RvpaRepository {
   @override
   Future<void> deleteProduct(String productId) async {
     // HARD DELETE: baris produk benar-benar dihapus dari tabel.
-    // Butuh database/rvpa_migration_hard_delete_products.sql sudah dijalankan.
+    // Butuh policy products_delete_own di database/rvpa_schema_v1_2.sql.
     // Database otomatis: jadwal ikut terhapus (cascade), tugas hari ini yang
     // belum dicentang dibersihkan, riwayat lama tetap ada (product_id = null).
     final rows = await _client.from('products').delete().eq('id', productId).select('id');

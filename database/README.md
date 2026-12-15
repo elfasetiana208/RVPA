@@ -1,6 +1,6 @@
 # RVPA – Database (Supabase)
 
-File utama: `rvpa_schema_v1_2.sql`
+Semua SQL ada di satu file: `rvpa_schema_v1_2.sql`
 
 ## Cara menjalankan
 
@@ -24,7 +24,7 @@ Skrip ini aman dijalankan ulang di project yang sama.
 | Tabel | Isi | Dipakai di aplikasi |
 |---|---|---|
 | profiles | nama, umur, gender, jenis kulit, path foto profil | Profil, Edit Profil, Edit foto |
-| products | produk skincare (soft delete lewat `deleted_at`) | Koleksi, Detail, Tambah/Edit Produk |
+| products | produk skincare (dihapus permanen; riwayat rutinitas tetap ada) | Koleksi, Detail, Tambah/Edit Produk |
 | routine_schedules | jadwal per produk per sesi (pagi/malam), hari, urutan, aktif | toggle "Masuk ke rutinitas", jadwal di form produk |
 | routine_logs | daftar tugas harian + snapshot nama produk | Rutinitas, kartu Beranda, Skin Diary |
 | diary_entries | satu catatan per tanggal | Skin Diary |

@@ -160,9 +160,9 @@ create table if not exists public.products (
 );
 
 comment on table public.products is
-'Skincare products owned by a user. User-facing deletion is a soft delete.';
+'Skincare products owned by a user. Deleted permanently (hard delete) from the app.';
 comment on column public.products.deleted_at is
-'NULL means active. Non-NULL means removed from the active collection.';
+'No longer used: products are hard-deleted. Kept so old data stays readable.';
 comment on column public.products.photo_path is
 'Private Storage object path; never store image binary data in PostgreSQL.';
 
