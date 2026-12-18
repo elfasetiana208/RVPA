@@ -2,6 +2,18 @@
 
 Aplikasi pendamping rutinitas skincare (Final Project Teknologi Berkembang, Kelas A Kelompok 5, SI ITS).
 
+## Anggota Kelompok
+
+| Nama | NRP | GitHub |
+|---|---|---|
+| Cheryl Salsabilla H | 5026241108 | [@cherylsalsabilla](https://github.com/cherylsalsabilla) |
+| Shakila Putri D | 5026241110 | [@shakiladamarista](https://github.com/shakiladamarista) |
+| Elfa Setiana | 5026241208 | [@elfasetiana208](https://github.com/elfasetiana208) |
+| Khalisa Aulia Zahra | 5026241077 | [@khalisauliaz](https://github.com/khalisauliaz) |
+| Aisyah Nabilah Putri | 5026241141 | [@nabilah05](https://github.com/nabilah05) |
+| Ananda Mutiara Ramadhani Rambe | 5026241152 | [@anandamutiara152](https://github.com/anandamutiara152) |
+| Jiersa Hilal Indrasastra | 5026241191 | [@sastralodon](https://github.com/sastralodon) |
+
 ## Dua mode
 
 | Mode | Kapan | Data |
