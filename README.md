@@ -14,6 +14,12 @@ Aplikasi pendamping rutinitas skincare (Final Project Teknologi Berkembang, Kela
 | Ananda Mutiara Ramadhani Rambe | 5026241152 | [@anandamutiara152](https://github.com/anandamutiara152) |
 | Jiersa Hilal Indrasastra | 5026241191 | [@sastralodon](https://github.com/sastralodon) |
 
+## Catatan riwayat commit
+
+Repository ini adalah repository baru. Repository awal kelompok (RVPA-APP) tidak bisa dipakai lagi oleh semua anggota karena versi Flutter/Dart SDK di proyeknya lebih tinggi daripada yang terpasang di laptop sebagian anggota, sehingga proyek gagal dijalankan. Kode terbaru kemudian dipindahkan ke repository ini, jadi riwayat commit di sini dimulai dari pemindahan tersebut.
+
+Selain itu, kelompok kami biasanya mengerjakan kode bersama-sama di satu laptop. Perubahan dari pengerjaan bersama itu di-commit dan di-push oleh satu orang, lalu anggota lain cukup melakukan `git pull`. Karena itu jumlah anggota yang muncul sebagai committer lebih sedikit daripada jumlah anggota yang ikut mengerjakan. Pembagian tugas tiap anggota dicatat di laporan (Lampiran B, Tabel Kontribusi Anggota).
+
 ## Dua mode
 
 | Mode | Kapan | Data |
