@@ -51,10 +51,9 @@ Skema dijalankan di PostgreSQL 16 dengan tiruan `auth.users`, `auth.uid()`, dan 
 - status kedaluwarsa: 10 hari → `red`, 200 hari → `green`;
 - toggle dimatikan → tugas malam yang belum dicentang hilang, tugas pagi yang sudah dicentang tetap ada;
 - hari jadwal diubah sehingga hari ini tidak termasuk → tugas hari ini yang belum dicentang hilang;
-- soft delete produk → semua jadwalnya nonaktif;
 - upsert diary di tanggal yang sama memperbarui, tidak menggandakan;
 - reminder berulang dan sekali jalan tersimpan;
 - user lain tidak bisa melihat produk, log, atau hasil scan (RLS);
 - hapus akun → semua data ikut terhapus tanpa error.
 
-Yang belum diuji: menjalankan langsung di project Supabase kelompok dan kebijakan Storage dengan upload sungguhan.
+Yang belum diuji: menjalankan langsung di project Supabase kelompok, hapus produk permanen (policy `products_delete_own`), dan kebijakan Storage dengan upload sungguhan.

@@ -47,11 +47,13 @@ Tanpa `env.json` dan tanpa `RVPA_DEMO`, aplikasi menampilkan layar "Supabase bel
    ```
    Untuk Android: `flutter run --dart-define-from-file=env.json`.
 
-Semua fitur, termasuk foto, berjalan di Chrome maupun Android.
+Aplikasi bisa dijalankan di browser (Edge/Chrome) maupun Android, termasuk fitur foto. Catatan: dengan Flutter 3.50.1, build Android gagal karena versi Android Gradle Plugin (9.1.0) dan Kotlin (2.4.0) di `app/android/settings.gradle.kts` di bawah batas minimum Flutter. Naikkan dulu ke 9.3.1 dan 2.4.20 (Gradle ke 9.5.0) sebelum build Android. Di browser tidak terpengaruh.
 
 ## Struktur
 
 ```
+database/                      skema Supabase (satu file SQL)
+model/                         notebook training YOLO26 + hasil training
 app/lib/
 ├── main.dart                  memilih mode demo / Supabase
 ├── config/app_config.dart     membaca SUPABASE_URL dan SUPABASE_ANON_KEY
@@ -63,6 +65,8 @@ app/lib/
 │   └── app_store.dart         pusat data untuk semua layar
 ├── services/skin_analyzer.dart   kontrak analisis kulit + pemilih analyzer
 ├── services/yolo_skin_analyzer.dart  detector jerawat YOLO26 (.tflite) via flutter_litert
+├── services/reminder_alarm.dart  pengecek jadwal alarm reminder
+├── services/alarm_platform_*.dart  notifikasi + bunyi alarm (web) / kosong (lainnya)
 ├── theme/, utils/, widgets/   tampilan bersama
 └── screens/                   halaman per fitur
 ```
@@ -73,7 +77,7 @@ app/lib/
 |---|---|
 | Tambah/edit produk | `products` + satu `routine_schedules` per sesi (Pagi/Malam). Urutan langkah mengikuti kategori: cleanser → toner → serum → moisturizer → sunscreen → lainnya |
 | Matikan "Masuk ke rutinitas" | semua jadwal produk nonaktif. Tugas hari ini yang belum dicentang hilang, riwayat tetap ada |
-| Hapus produk | soft delete (`deleted_at`), jadwal dimatikan, riwayat rutinitas tetap ada dengan nama lama (snapshot) |
+| Hapus produk | dihapus permanen dari `products`. Jadwalnya ikut terhapus, tugas hari ini yang belum dicentang hilang, riwayat rutinitas tetap ada dengan nama lama (snapshot) |
 | Buka Beranda / Rutinitas | tugas hari ini dibuat dari jadwal aktif (`rvpa_ensure_daily_routine_logs`) |
 | Centang langkah | `routine_logs.is_done`. Kartu Beranda, progres Rutinitas, dan warna kalender Skin Diary berubah bersamaan |
 | Pilih tanggal lampau di Rutinitas | menampilkan riwayat apa adanya, tidak dibuat ulang dari jadwal sekarang |
@@ -81,11 +85,12 @@ app/lib/
 | Skin Diary | warna = progres harian, produk per tanggal = langkah yang dicentang, satu catatan per tanggal |
 | Kedaluwarsa | merah 0–15 hari, kuning 16–90 hari, hijau > 90 hari (sama dengan `v_products_expiry`) |
 | Scan wajah | Scanner → Pratinjau (Ambil ulang / Analisis) → Hasil. Foto dibuang setelah dianalisis. Yang disimpan hanya label, confidence, versi model, dan durasi |
-| Riwayat Analisis | dibuka dari tab Analisis (label **Riwayat**), tombol **Lihat riwayat** setelah menyimpan, atau menu **Riwayat Analisis** di Profil |
+| Riwayat Analisis | halaman pertama tab Analisis. Tombol **Scan baru** membuka kamera; setelah **Simpan hasil**, kembali ke riwayat |
+| Reminder | diatur di Profil → **Pengaturan Reminder**, disimpan di tabel `reminders`. Selama aplikasi terbuka, jadwal dicek tiap 15 detik dan alarm muncul sebagai popup |
 
-## Belum tersambung
+## Status fitur
 
 - **Model YOLO26 (detector jerawat): sudah terpasang.** File `app/assets/models/rvpa_acne_det.tflite` + `.json` (versi `yolo26n-acne-det-v1`) hasil notebook `model/RVPA_Training_YOLO26_Acne_Detector.ipynb`. Foto dinyatakan *Terindikasi jerawat* kalau ada minimal `min_lesions` jerawat dengan keyakinan ≥ `conf_threshold` (atur di file .json, tanpa training ulang). Di web, runtime LiteRT.js diunduh dari CDN saat scan pertama, jadi butuh internet; di Android berjalan offline. Kalau file model dihapus, aplikasi otomatis memakai hasil contoh (`kAllowSampleFallback` di `app/lib/services/skin_analyzer.dart`).
-- **Notifikasi alarm.** Pengaturan alarm sudah tersimpan di tabel `reminders`, tetapi notifikasi di HP belum dijadwalkan (`flutter_local_notifications`).
+- **Alarm reminder: berjalan selama aplikasi terbuka.** Di browser, alarm muncul sebagai popup, notifikasi sistem (setelah **Izinkan notifikasi**), dan bunyi beep, juga saat RVPA ada di tab lain. Di Android baru muncul sebagai popup. Kalau aplikasi ditutup, alarm tidak berbunyi, karena notifikasi terjadwal (`flutter_local_notifications`) belum dipasang.
 
-Kode ini belum di-compile di lingkungan pembuatnya. Jalankan `flutter analyze` setelah `flutter pub get`.
+Cek kode dengan `flutter analyze` setelah `flutter pub get`.
